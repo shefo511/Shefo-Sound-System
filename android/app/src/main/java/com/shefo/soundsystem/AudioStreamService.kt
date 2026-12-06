@@ -13,6 +13,7 @@ import android.media.MediaProjectionManager
 import android.media.AudioAttributes
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.net.DatagramPacket
@@ -26,6 +27,7 @@ class AudioStreamService : Service() {
     private var recorder: AudioRecord? = null
     private var socket: DatagramSocket? = null
     private val running = AtomicBoolean(false)
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -43,6 +45,8 @@ class AudioStreamService : Service() {
         if (data == null || running.get()) return START_NOT_STICKY
 
         startForeground(NOTIFICATION_ID, notification("Preparing audio capture"))
+        val power = getSystemService(PowerManager::class.java)
+        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ShefoSound:AudioStream").apply { acquire(6 * 60 * 60 * 1000L) }
         try {
             val manager = getSystemService(MediaProjectionManager::class.java)
             projection = manager.getMediaProjection(resultCode, data)
@@ -104,7 +108,16 @@ class AudioStreamService : Service() {
                     }
                     if (offset == pcm.size && running.get()) {
                         val bytes = AudioProtocol.packet(sequence++, pcm)
-                        udp.send(DatagramPacket(bytes, bytes.size, address, AudioProtocol.AUDIO_PORT))
+                        try {
+                            udp.send(DatagramPacket(bytes, bytes.size, address, AudioProtocol.AUDIO_PORT))
+                        } catch (networkError: java.io.IOException) {
+                            Log.w(TAG, "UDP send failed; attempting socket recovery", networkError)
+                            try { udp.close() } catch (_: Throwable) {}
+                            Thread.sleep(250)
+                            if (running.get()) {
+                                socket = DatagramSocket()
+                            }
+                        }
                     }
                 }
             } catch (t: Throwable) {
@@ -126,6 +139,8 @@ class AudioStreamService : Service() {
         socket = null
         try { projection?.stop() } catch (_: Throwable) {}
         projection = null
+        try { wakeLock?.release() } catch (_: Throwable) {}
+        wakeLock = null
     }
 
     private fun notification(message: String): Notification {
