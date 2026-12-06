@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r server/requirements.txt
-      - run: python -m compileall -q server/src server/tests
+      - run: python -m compileall -q server
       - name: Receiver unit tests
         working-directory: server
         run: python -m unittest discover -s tests -v
