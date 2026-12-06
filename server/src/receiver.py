@@ -9,7 +9,6 @@ import struct
 import subprocess
 import threading
 import time
-from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from zeroconf import ServiceInfo, Zeroconf
@@ -53,8 +52,10 @@ class AudioOutput:
             return
         payload = packet[HEADER.size:]
         with self.lock:
-            if self.last_sequence is None:
-                self.last_sequence = sequence - 1
+            if self.last_sequence is None or time.monotonic() - self.last_packet > 1.0:
+                self.buffer.clear()
+                self.last_sequence = (sequence - 1) & 0xFFFFFFFF
+                self.started = False
             delta = (sequence - self.last_sequence) & 0xFFFFFFFF
             if delta == 0 or delta > 0x7FFFFFFF:
                 return
@@ -170,14 +171,14 @@ def main() -> None:
     info = ServiceInfo(
         "_shefo-sound._udp.local.",
         "Shefo Sound Receiver._shefo-sound._udp.local.",
-        addresses=[socket.inet_aton("127.0.0.1")],
+        addresses=[socket.inet_aton(local_ip)],
         port=AUDIO_PORT,
         properties={"control_port": str(CONTROL_PORT), "protocol": "1"},
         server="shefo-sound.local.",
     )
     zeroconf = Zeroconf()
     zeroconf.register_service(info)
-    LOG.info("mDNS service advertised; control HTTP on :%d", CONTROL_PORT)
+    LOG.info("mDNS service advertised at %s; control HTTP on :%d", local_ip, CONTROL_PORT)
     try:
         http.serve_forever()
     finally:
