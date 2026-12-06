@@ -1,0 +1,14 @@
+# CasaOS metadata example; merge into a custom app template if desired.
+x-casaos:
+  architectures: [amd64]
+  main: shefo-sound
+  author: shefo511
+  category: Media
+  developer: Shefo
+  description:
+    en_us: Low-latency stereo audio receiver for Shefo Sound System Android client.
+  index: /
+  port_map: "5011"
+  scheme: http
+  title:
+    en_us: Shefo Sound System
