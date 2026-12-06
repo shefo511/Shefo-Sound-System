@@ -26,6 +26,7 @@ jobs:
           gradle-version: '8.9'
       - name: Install Android SDK components
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/16.0/bin:$PATH"
           echo "$ANDROID_HOME/cmdline-tools/16.0/bin" >> "$GITHUB_PATH"
           yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
