@@ -171,6 +171,22 @@ class ControlHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: object) -> None:
         LOG.info("control %s - %s", self.address_string(), fmt % args)
 
+def get_lan_ip() -> str:
+    """Return the outbound LAN IPv4 address used for mDNS advertisement."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("192.0.2.1", 9))
+        return probe.getsockname()[0]
+    except OSError:
+        for address in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            candidate = address[4][0]
+            if not candidate.startswith("127."):
+                return candidate
+        return "127.0.0.1"
+    finally:
+        probe.close()
+
+
 def main() -> None:
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
     output.start()
