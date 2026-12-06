@@ -1,7 +1,7 @@
 services:
   shefo-sound:
-    build: .
     image: ghcr.io/shefo511/shefo-sound-system-server:latest
+    pull_policy: always
     container_name: shefo-sound-system
     restart: unless-stopped
     network_mode: host
