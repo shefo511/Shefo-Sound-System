@@ -138,8 +138,9 @@ class AudioStreamService : Service() {
         recorder = null
         try { socket?.close() } catch (_: Throwable) {}
         socket = null
-        try { projection?.stop() } catch (_: Throwable) {}
+        val oldProjection = projection
         projection = null
+        try { oldProjection?.stop() } catch (_: Throwable) {}
         try { wakeLock?.release() } catch (_: Throwable) {}
         wakeLock = null
     }
