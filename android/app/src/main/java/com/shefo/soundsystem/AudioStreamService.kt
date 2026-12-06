@@ -132,7 +132,7 @@ class AudioStreamService : Service() {
     }
 
     private fun stopStreaming() {
-        if (!running.getAndSet(false) && recorder == null && projection == null) return
+        if (!running.getAndSet(false) && recorder == null && projection == null && wakeLock == null) return
         try { recorder?.stop() } catch (_: Throwable) {}
         try { recorder?.release() } catch (_: Throwable) {}
         recorder = null
