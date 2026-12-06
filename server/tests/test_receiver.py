@@ -1,3 +1,5 @@
+import os
+import tempfile
 import unittest
 from unittest.mock import Mock
 
@@ -5,9 +7,13 @@ from src.receiver import AudioOutput, FRAME_BYTES, HEADER, MAGIC, SAMPLE_RATE
 
 class ReceiverProtocolTests(unittest.TestCase):
     def setUp(self):
-        self.output = AudioOutput()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.output = AudioOutput(state_file=os.path.join(self.temp_dir.name, "volume.json"))
         self.output.proc = Mock()
         self.output.proc.stdin = Mock()
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
 
     def packet(self, sequence=1, payload=None):
         payload = payload if payload is not None else bytes(FRAME_BYTES)
@@ -28,6 +34,11 @@ class ReceiverProtocolTests(unittest.TestCase):
     def test_volume_is_clamped(self):
         self.assertEqual(self.output.set_volume(150), 100)
         self.assertEqual(self.output.set_volume(-10), 0)
+
+    def test_volume_persists_between_instances(self):
+        self.output.set_volume(37)
+        restored = AudioOutput(state_file=self.output.state_file)
+        self.assertEqual(restored.volume, 37)
 
     def test_gain_mutes_pcm_at_zero(self):
         pcm = (1000).to_bytes(2, "little", signed=True) * (FRAME_BYTES // 2)
