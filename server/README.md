@@ -1,22 +1,48 @@
 # Linux receiver
 
-The receiver accepts sequenced stereo audio packets from the Android client, applies a bounded jitter buffer and output gain, and writes audio to the selected ALSA device.
+The receiver accepts sequenced stereo PCM16 datagrams, applies a bounded reorder/jitter buffer and software output gain, and plays audio through ALSA using `aplay`.
 
-## Deployment requirements
+## Ports
 
-- Linux host with a working ALSA playback device.
-- Docker Engine and Docker Compose.
-- Container access to `/dev/snd`.
-- Host networking for LAN discovery and low-friction UDP reception.
-- A dedicated UDP audio port and HTTP control/status port.
+| Port | Protocol | Purpose |
+|---|---|---|
+| 5010 | UDP | Stereo PCM audio |
+| 5011 | TCP | Health, status and output-volume API |
 
-## Operational requirements
+The Android client and receiver share protocol v1: a 12-byte network-order header (`SHF2`, 32-bit sequence, 32-bit sample rate) followed by one 5 ms interleaved PCM16 stereo frame at 48 kHz.
 
-- Graceful startup/shutdown and useful health/status reporting.
-- Bounded memory use and no unbounded packet queue.
-- Configurable jitter-buffer target and output device.
-- Server-side software volume control from 0–100%.
-- mDNS service advertisement for automatic Android discovery.
-- Clear logs for audio device and network failures.
+## Requirements
 
-See [CasaOS deployment documentation](../docs/ARCHITECTURE.md) while the deployable receiver is implemented.
+- Linux with a working ALSA playback device.
+- Docker Engine / Compose.
+- `/dev/snd` exposed to the container.
+- Host networking (required for mDNS and convenient LAN discovery).
+
+## CasaOS deployment
+
+1. Open CasaOS → App Store → Custom Install.
+2. Choose Compose installation and paste the contents of `docker-compose.yml`.
+3. Keep `network_mode: host` and the `/dev/snd` device mapping.
+4. Deploy and inspect the container logs.
+5. Verify from a LAN client: `http://SERVER_IP:5011/health`.
+6. UDP audio is received on port 5010.
+
+The initial configuration uses ALSA device `default`. If the host has multiple sound cards, identify the desired device with `aplay -l` on Debian and set `SHEFO_ALSA_DEVICE` accordingly.
+
+## API
+
+- `GET /health` — container health.
+- `GET /api/status` — streaming state, volume and audio format.
+- `PUT /api/volume` — JSON body `{"volume":0..100}`; controls receiver output gain, not phone volume.
+
+## Tests
+
+From the repository root:
+
+```bash
+python -m pip install -r server/requirements.txt
+cd server
+python -m unittest discover -s tests -v
+```
+
+The legacy receiver on UDP 5005 is not touched; this implementation uses UDP 5010 and HTTP 5011.
