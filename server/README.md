@@ -45,4 +45,14 @@ cd server
 python -m unittest discover -s tests -v
 ```
 
+## Test tone
+
+With the receiver running, execute this on any LAN machine that has Python 3:
+
+```bash
+python server/tools/send_test_tone.py SERVER_IP
+```
+
+A 440 Hz stereo tone should be audible from the server's selected ALSA output. Stop it with Ctrl+C.
+
 The legacy receiver on UDP 5005 is not touched; this implementation uses UDP 5010 and HTTP 5011.
