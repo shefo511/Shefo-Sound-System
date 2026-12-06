@@ -46,7 +46,7 @@ class AudioStreamService : Service() {
 
         startForeground(NOTIFICATION_ID, notification("Preparing audio capture"))
         val power = getSystemService(PowerManager::class.java)
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ShefoSound:AudioStream").apply { acquire(6 * 60 * 60 * 1000L) }
+        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ShefoSound:AudioStream").apply { acquire() }
         try {
             val manager = getSystemService(MediaProjectionManager::class.java)
             projection = manager.getMediaProjection(resultCode, data)
