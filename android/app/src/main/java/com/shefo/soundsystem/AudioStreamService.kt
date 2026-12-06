@@ -88,10 +88,10 @@ class AudioStreamService : Service() {
             .setAudioPlaybackCaptureConfig(config)
             .build()
         check(audioRecord.state == AudioRecord.STATE_INITIALIZED) { "Playback capture AudioRecord failed to initialize" }
-        val udp = DatagramSocket()
+        var activeSocket = DatagramSocket()
         val address = InetAddress.getByName(host)
         recorder = audioRecord
-        socket = udp
+        socket = activeSocket
         running.set(true)
         audioRecord.startRecording()
         updateNotification("Streaming to $host")
@@ -109,13 +109,14 @@ class AudioStreamService : Service() {
                     if (offset == pcm.size && running.get()) {
                         val bytes = AudioProtocol.packet(sequence++, pcm)
                         try {
-                            udp.send(DatagramPacket(bytes, bytes.size, address, AudioProtocol.AUDIO_PORT))
+                            activeSocket.send(DatagramPacket(bytes, bytes.size, address, AudioProtocol.AUDIO_PORT))
                         } catch (networkError: java.io.IOException) {
                             Log.w(TAG, "UDP send failed; attempting socket recovery", networkError)
-                            try { udp.close() } catch (_: Throwable) {}
+                            try { activeSocket.close() } catch (_: Throwable) {}
                             Thread.sleep(250)
                             if (running.get()) {
-                                socket = DatagramSocket()
+                                activeSocket = DatagramSocket()
+                                socket = activeSocket
                             }
                         }
                     }
