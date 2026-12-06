@@ -36,10 +36,10 @@ class AudioStreamService : Service() {
             return START_NOT_STICKY
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
-        val data = if (Build.VERSION.SDK_INT >= 33) {
+        val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
             intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
         } else {
-            @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
+            @Suppress("DEPRECATION") intent?.getParcelableExtra<Intent>(EXTRA_DATA)
         }
         val host = intent?.getStringExtra(EXTRA_HOST) ?: return START_NOT_STICKY
         if (data == null || running.get()) return START_NOT_STICKY
