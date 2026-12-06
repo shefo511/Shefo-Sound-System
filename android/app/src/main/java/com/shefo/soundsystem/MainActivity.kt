@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -54,7 +55,8 @@ class MainActivity : ComponentActivity() {
             onStop = {
                 startService(Intent(this, AudioStreamService::class.java).setAction(AudioStreamService.ACTION_STOP))
             },
-            onVolume = { host, volume -> sendVolume(host, volume) }
+            onVolume = { host, volume -> sendVolume(host, volume) },
+            onPing = { host -> pingReceiver(host) }
         ) }
     }
 
@@ -82,6 +84,19 @@ class MainActivity : ComponentActivity() {
         try { nsd.discoverServices(AudioProtocol.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, l) } catch (_: Exception) {}
     }
 
+    private suspend fun pingReceiver(host: String): Long? = withContext(Dispatchers.IO) {
+        runCatching {
+            val started = System.nanoTime()
+            val connection = (URL("http://$host:${AudioProtocol.CONTROL_PORT}/api/status").openConnection() as HttpURLConnection)
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 1200
+            connection.readTimeout = 1200
+            val code = connection.responseCode
+            connection.disconnect()
+            if (code == 200) (System.nanoTime() - started) / 1_000_000 else null
+        }.getOrNull()
+    }
+
     private suspend fun sendVolume(host: String, volume: Int) = withContext(Dispatchers.IO) {
         runCatching {
             val connection = (URL("http://$host:${AudioProtocol.CONTROL_PORT}/api/volume").openConnection() as HttpURLConnection)
@@ -107,12 +122,21 @@ private fun ShefoApp(
     initialHost: String?,
     onStart: (String, Int, Intent) -> Unit,
     onStop: () -> Unit,
-    onVolume: suspend (String, Int) -> Unit
+    onVolume: suspend (String, Int) -> Unit,
+    onPing: suspend (String) -> Long?
 ) {
     var host by remember(initialHost) { mutableStateOf(initialHost ?: "") }
     var volume by remember { mutableFloatStateOf(80f) }
     var streaming by remember { mutableStateOf(false) }
     var permissionError by remember { mutableStateOf<String?>(null) }
+    var pingMs by remember { mutableStateOf<Long?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(host) {
+        while (true) {
+            pingMs = if (host.isBlank()) null else onPing(host)
+            delay(2500)
+        }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val projectionManager = remember { context.getSystemService(MediaProjectionManager::class.java) }
     val projectionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -174,13 +198,22 @@ private fun ShefoApp(
                             focusedLabelColor = Color(0xFFB6FF4A), unfocusedLabelColor = Color(0xFF8D9B91)
                         )
                     )
+                    Text(
+                        text = when {
+                            host.isBlank() -> "SEARCHING FOR RECEIVER"
+                            pingMs != null -> "RECEIVER ONLINE  •  SERVER RTT ${pingMs} ms"
+                            else -> "RECEIVER NOT REACHABLE"
+                        },
+                        color = if (pingMs != null) Color(0xFFB6FF4A) else Color(0xFF9BAAA0),
+                        fontSize = 10.sp
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("OUTPUT VOLUME", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         Text("${volume.toInt()}%", color = Color(0xFFB6FF4A), fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = volume, onValueChange = { volume = it },
-                        onValueChangeFinished = { kotlinx.coroutines.MainScope().launch { onVolume(host.trim(), volume.toInt()) } },
+                        onValueChangeFinished = { scope.launch { onVolume(host.trim(), volume.toInt()) } },
                         valueRange = 0f..100f,
                         colors = SliderDefaults.colors(thumbColor = Color(0xFFB6FF4A), activeTrackColor = Color(0xFFB6FF4A))
                     )
@@ -188,7 +221,8 @@ private fun ShefoApp(
             }
             permissionError?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
             Spacer(Modifier.weight(1f))
-            Text("ANDROID PLAYBACK CAPTURE  •  STEREO 48 kHz", color = Color(0xFF64736A), fontSize = 9.sp, letterSpacing = 1.sp)
+            Text("PLAYBACK CAPTURE ONLY  •  NO MICROPHONE  •  STEREO 48 kHz", color = Color(0xFF64736A), fontSize = 9.sp, letterSpacing = 0.5.sp)
+            Text("Some apps block playback capture or protected audio", color = Color(0xFF59665E), fontSize = 9.sp)
         }
     }
 }
