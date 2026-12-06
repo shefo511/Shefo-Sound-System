@@ -1,0 +1,21 @@
+services:
+  shefo-sound:
+    build: .
+    image: ghcr.io/shefo511/shefo-sound-system-server:latest
+    container_name: shefo-sound-system
+    restart: unless-stopped
+    network_mode: host
+    devices:
+      - /dev/snd:/dev/snd
+    environment:
+      SHEFO_AUDIO_PORT: "5010"
+      SHEFO_CONTROL_PORT: "5011"
+      SHEFO_SAMPLE_RATE: "48000"
+      SHEFO_JITTER_MS: "25"
+      SHEFO_VOLUME: "80"
+      SHEFO_ALSA_DEVICE: "default"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5011/health', timeout=2)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
