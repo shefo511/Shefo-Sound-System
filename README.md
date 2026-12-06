@@ -43,4 +43,4 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [android/README.md](android/RE
 
 ## Project status
 
-The repository has been reset and the production architecture documented. Implementation and automated validation are being added in controlled steps. A release is not considered ready until CI passes and end-to-end audio playback is verified on the target phone and receiver.
+The clean production implementation is now in place for the first end-to-end milestone: Android playback capture client, UDP receiver, mDNS discovery, control API, persistent output volume, Docker/CasaOS deployment, test-tone utility and CI/release workflows. Server unit tests and container build have passed in GitHub Actions. Android APK compilation is still being validated, and real-device end-to-end playback has not yet been certified. A release is not considered ready until Android CI passes and audio is verified on the target phone and receiver.
