@@ -29,6 +29,10 @@ The Android client and receiver share protocol v1: a 12-byte network-order heade
 
 The initial configuration uses ALSA device `default`. If the host has multiple sound cards, identify the desired device with `aplay -l` on Debian and set `SHEFO_ALSA_DEVICE` accordingly.
 
+## GHCR image access
+
+The Compose file pulls `ghcr.io/shefo511/shefo-sound-system-server:latest`. Since the source repository is private, check the container package visibility in GitHub Packages before deploying. The easiest CasaOS setup is to make this container package **Public** in its package settings. If you keep it private, authenticate Docker on Debian with a GitHub token that has `read:packages` permission before deploying; never put that token in this repository or Compose file.
+
 ## API
 
 - `GET /health` — container health.
