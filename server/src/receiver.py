@@ -7,6 +7,7 @@ import os
 import socket
 import struct
 import subprocess
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,8 +27,15 @@ JITTER_MS = max(10, min(100, int(os.getenv("SHEFO_JITTER_MS", "25"))))
 ALSA_DEVICE = os.getenv("SHEFO_ALSA_DEVICE", "default")
 
 class AudioOutput:
-    def __init__(self) -> None:
-        self.volume = max(0, min(100, int(os.getenv("SHEFO_VOLUME", "80"))))
+    def __init__(self, state_file: str | None = None) -> None:
+        self.state_file = state_file if state_file is not None else os.getenv("SHEFO_STATE_FILE", "/data/volume.json")
+        initial_volume = int(os.getenv("SHEFO_VOLUME", "80"))
+        try:
+            with open(self.state_file, "r", encoding="utf-8") as state:
+                initial_volume = int(json.load(state).get("volume", initial_volume))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            pass
+        self.volume = max(0, min(100, initial_volume))
         self.lock = threading.Lock()
         self.proc: subprocess.Popen | None = None
         self.last_sequence: int | None = None
@@ -106,6 +114,16 @@ class AudioOutput:
     def set_volume(self, value: int) -> int:
         with self.lock:
             self.volume = max(0, min(100, value))
+            if self.state_file:
+                try:
+                    directory = os.path.dirname(self.state_file) or "."
+                    os.makedirs(directory, exist_ok=True)
+                    fd, temporary = tempfile.mkstemp(prefix="volume-", suffix=".json", dir=directory)
+                    with os.fdopen(fd, "w", encoding="utf-8") as state:
+                        json.dump({"volume": self.volume}, state)
+                    os.replace(temporary, self.state_file)
+                except OSError as error:
+                    LOG.warning("Could not persist output volume: %s", error)
             return self.volume
 
     def status(self) -> dict:
