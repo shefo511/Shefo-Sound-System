@@ -8,8 +8,8 @@ import android.content.Intent
 import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
-import android.media.MediaProjection
-import android.media.MediaProjectionManager
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.media.AudioAttributes
 import android.os.Build
 import android.os.IBinder
